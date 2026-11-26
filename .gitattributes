@@ -6,7 +6,6 @@
 .gitignore text eol=lf
 .gitattributes text eol=lf
 LICENSE text eol=lf
-
 *.eprj2 binary
 *.epro2 binary
 *.pdf binary
@@ -17,3 +16,4 @@ LICENSE text eol=lf
 *.PcbDoc binary
 *.SchDoc binary
 *.IntLib binary
+Software.zip filter=lfs diff=lfs merge=lfs -text
