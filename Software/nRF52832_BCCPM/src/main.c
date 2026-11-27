@@ -9,38 +9,49 @@
 
 LOG_MODULE_REGISTER(bccpm_app, LOG_LEVEL_INF);
 
-#define STARTUP_BEEP_COUNT 3
-#define STARTUP_BEEP_MS 100
+#define STARTUP_BEEP_GROUP 3
+#define STARTUP_BEEP_SHORT_MS 100
+#define STARTUP_BEEP_LONG_MS 300
 #define STARTUP_BEEP_GAP_MS 100
+#define STARTUP_BEEP_GROUP_GAP_MS 300
 #define STATUS_LED_BREATH_MS 2000
 
-static void init_business_sensors(void)
+static bool init_business_sensors(void)
 {
-	int err = imu_init();
-	if (err != 0) {
-		LOG_WRN("LSM6DSR unavailable (%d)", err);
+	int imu_err = imu_init();
+	int adc_err = ads1220_init();
+
+	if (imu_err != 0) {
+		LOG_WRN("LSM6DSR unavailable (%d)", imu_err);
 	}
-	err = ads1220_init();
-	if (err != 0) {
-		LOG_WRN("ADS1220 unavailable (%d)", err);
+	if (adc_err != 0) {
+		LOG_WRN("ADS1220 unavailable (%d)", adc_err);
 	}
+	return imu_err == 0 && adc_err == 0;
 }
 
-static int play_startup_beeps(void)
+static int play_startup_beeps(bool init_ok)
 {
-	for (int count = 0; count < STARTUP_BEEP_COUNT; count++) {
+	size_t count = init_ok ? STARTUP_BEEP_GROUP : 3 * STARTUP_BEEP_GROUP;
+
+	for (size_t i = 0; i < count; i++) {
+		int duration_ms = i / STARTUP_BEEP_GROUP == 1 ?
+				  STARTUP_BEEP_LONG_MS : STARTUP_BEEP_SHORT_MS;
 		int err = board_io_buzzer_set(true);
 
 		if (err != 0) {
 			return err;
 		}
-		k_msleep(STARTUP_BEEP_MS);
+		k_msleep(duration_ms);
 		err = board_io_buzzer_set(false);
 		if (err != 0) {
 			return err;
 		}
-		if (count + 1 < STARTUP_BEEP_COUNT) {
-			k_msleep(STARTUP_BEEP_GAP_MS);
+		if (i + 1 < count) {
+			int gap_ms = (i + 1) % STARTUP_BEEP_GROUP == 0 ?
+				     STARTUP_BEEP_GROUP_GAP_MS : STARTUP_BEEP_GAP_MS;
+
+			k_msleep(gap_ms);
 		}
 	}
 	return 0;
@@ -48,32 +59,32 @@ static int play_startup_beeps(void)
 
 int main(void)
 {
-	int peripheral_err = board_io_init();
+	int board_err = board_io_init();
 	/* Keep the OTA entry available when board I/O fails. */
-	int err = ble_dfu_start();
+	int ble_err = ble_dfu_start();
+	bool init_ok = board_err == 0 && ble_err == 0;
+	int err;
 
-	if (err != 0) {
-		LOG_ERR("BLE DFU service initialization failed (%d)", err);
-		return err;
+	if (ble_err != 0) {
+		LOG_ERR("BLE DFU service initialization failed (%d)", ble_err);
 	}
-	if (peripheral_err != 0) {
-		LOG_ERR("Board I/O initialization failed (%d)", peripheral_err);
-		return peripheral_err;
+	if (board_err != 0) {
+		LOG_ERR("Board I/O initialization failed (%d)", board_err);
+	} else {
+		bool sensors_ok = init_business_sensors();
+
+		err = board_io_led_set_breath_period(STATUS_LED_BREATH_MS);
+		if (err != 0) {
+			LOG_ERR("Startup LED failed (%d)", err);
+		}
+		init_ok = init_ok && sensors_ok && err == 0;
 	}
-	err = play_startup_beeps();
+	err = play_startup_beeps(init_ok);
 	if (err != 0) {
 		LOG_ERR("Startup buzzer failed (%d)", err);
-		return err;
 	}
-	err = board_io_led_set_breath_period(STATUS_LED_BREATH_MS);
-	if (err != 0) {
-		LOG_ERR("Startup LED failed (%d)", err);
-		return err;
-	}
-	LOG_INF("BCCPM %s board I/O and BLE startup complete", APP_VERSION_STRING);
-
-	/* Prepare sensors for the reserved power-meter application. */
-	init_business_sensors();
+	LOG_INF("BCCPM %s startup: %s", APP_VERSION_STRING,
+		init_ok && err == 0 ? "passed" : "failed");
 	k_sleep(K_FOREVER);
 	return 0;
 }

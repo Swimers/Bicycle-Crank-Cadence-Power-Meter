@@ -28,9 +28,10 @@ The NFC pins are configured as GPIOs for buzzer PWM on P0.09. LED1 uses
 active-low PWM on P0.03 at 1 kHz and starts off. IMU interrupt pins are described
 as active high. The current IMU driver polls and leaves sensor interrupt routing
 disabled.
-At startup the application initializes board I/O and BLE. On success it
-beeps three times for 100 ms each and starts LED1 breathing with a two-second
-cycle. It then probes the IMU and ADS1220 for the reserved application.
+Startup checks board I/O, BLE, the IMU and ADS1220 register access. Three
+100 ms beeps indicate success. An initialization error produces three short,
+three long, then three short beeps. Long beeps and the gaps between groups
+last 300 ms. LED1 uses a two-second breathing cycle when board I/O is ready.
 Startup and sensor results are available over SWD RTT.
 Verify SWD access, reset UICR programming, LF crystal, battery switch, ship
 sequence, bridge settling, ADC reference and sensor communications on hardware.

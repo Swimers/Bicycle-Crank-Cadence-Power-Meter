@@ -8,7 +8,7 @@
 int board_io_init(void);
 /* Sample twice 20 ms apart. Returns -EAGAIN on a changing input. */
 int board_io_button_pressed(bool *pressed);
-/* 4 kHz, 50% duty when on; off drives the PWM output inactive. */
+/* Default 4 kHz tone. Available once the buzzer PWM has initialized. */
 int board_io_buzzer_set(bool on);
 /* Set frequency in Hz and duty 0..100%; hardware may reject unsupported periods. */
 int board_io_buzzer_configure(uint32_t frequency_hz, uint8_t duty_percent);

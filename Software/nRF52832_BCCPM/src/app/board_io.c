@@ -18,6 +18,7 @@ static const struct gpio_dt_spec button = GPIO_DT_SPEC_GET(DT_NODELABEL(user_but
 static const struct pwm_dt_spec buzzer = PWM_DT_SPEC_GET(BOARD_IO);
 static const struct led_dt_spec status_led = LED_DT_SPEC_GET(DT_ALIAS(led0));
 static bool initialized;
+static bool buzzer_initialized;
 static uint32_t breath_period_ms;
 static int64_t breath_started_ms;
 
@@ -69,16 +70,20 @@ int board_io_init(void)
 	int ret;
 
 	initialized = false;
-	if (!gpio_is_ready_dt(&button) ||
-	    !pwm_is_ready_dt(&buzzer) ||
-	    !led_is_ready_dt(&status_led)) {
+	buzzer_initialized = false;
+	if (!pwm_is_ready_dt(&buzzer)) {
+		return -ENODEV;
+	}
+	ret = pwm_set_dt(&buzzer, buzzer.period, 0);
+	if (ret < 0) { return ret; }
+	buzzer_initialized = true;
+
+	if (!gpio_is_ready_dt(&button) || !led_is_ready_dt(&status_led)) {
 		return -ENODEV;
 	}
 	ret = ads1220_bridge_init();
 	if (ret < 0) { return ret; }
 	ret = gpio_pin_configure_dt(&button, GPIO_INPUT);
-	if (ret < 0) { return ret; }
-	ret = pwm_set_dt(&buzzer, buzzer.period, 0);
 	if (ret < 0) { return ret; }
 	ret = set_led_mode(0, 0);
 	if (ret < 0) { return ret; }
@@ -106,7 +111,7 @@ int board_io_button_pressed(bool *pressed)
 
 int board_io_buzzer_set(bool on)
 {
-	if (!initialized) { return -EACCES; }
+	if (!buzzer_initialized) { return -EACCES; }
 	return pwm_set_dt(&buzzer, buzzer.period, on ? buzzer.period / 2 : 0);
 }
 
