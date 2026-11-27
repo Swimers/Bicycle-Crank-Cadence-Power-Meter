@@ -7,12 +7,31 @@ Run this command from the application directory to build with sysbuild:
 west build --sysbuild -p always -b bccpm/nrf52832 -d build-bccpm-V1.3 . -- "-DBOARD_ROOT=$($PWD.Path)" "-DDTS_ROOT=$($PWD.Path)"
 ```
 
+Sysbuild links MCUboot at `0x00000`, the application at `0x10000` and
+the resident BLE Loader at `0x4C000`. The application slot holds 240 KiB.
+For first-time SWD programming use `build-bccpm-V1.3/merged.hex`.
+For BLE OTA use
+`build-bccpm-V1.3/nRF52832_BCCPM/zephyr/zephyr.signed.bin`.
+The default ECDSA key is the SDK development key.
+
+The application advertises as `CadenceBCCPM`. In `Tools/BLE_OTA`, select its
+address and use `ota.py enter` with `--address` to write `OTA ENTER` to the
+GATT control characteristic. MCUboot reads the retained request on reset
+and starts `CadenceDFU` at the same address. Use `ota.py status` or
+`ota.py upload --image <signed-bin> --reset`, always passing `--address`.
+MCUboot also starts the Loader if the application is invalid. The Loader
+updates the application in place and protects MCUboot, its own slot and
+settings. BCCPM has no hardware Loader entry button.
+
 The board uses the external 32.768 kHz crystal and enables the nRF52832 DC/DC.
 The NFC pins are configured as GPIOs for buzzer PWM on P0.09. LED1 uses
 active-low PWM on P0.03 at 1 kHz and starts off. IMU interrupt pins are described
 as active high. The current IMU driver polls and leaves sensor interrupt routing
 disabled.
-The main entry initializes board functions through `board_io_init()`.
+At startup the application initializes board I/O and BLE. On success it
+beeps three times for 100 ms each and starts LED1 breathing with a two-second
+cycle. It then probes the IMU and ADS1220 for the reserved application.
+Startup and sensor results are available over SWD RTT.
 Verify SWD access, reset UICR programming, LF crystal, battery switch, ship
 sequence, bridge settling, ADC reference and sensor communications on hardware.
 No board UART or USB console is configured.
