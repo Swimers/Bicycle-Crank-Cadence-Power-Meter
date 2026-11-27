@@ -8,7 +8,7 @@ from pathlib import Path
 
 from bleak import BleakClient, BleakScanner
 
-from ota import NUS_RX, NUS_TX, SMP, SmpClient, printable, request_gatt_dfu
+from ota import DFU_CONTROL, DFU_SERVICE, NUS_RX, NUS_TX, SMP, SmpClient, printable, request_gatt_dfu
 
 CSC_FEATURE = "00002a5c-0000-1000-8000-00805f9b34fb"
 NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -76,8 +76,14 @@ class OtaBackend:
         for device, adv in found.values():
             uuids = {u.lower() for u in adv.service_uuids}
             name = adv.local_name or device.name or "未命名"
-            if name.startswith("Cadence") or uuids & {SMP_SERVICE, NUS_SERVICE}:
-                mode = "Loader / SMP" if SMP_SERVICE in uuids else "业务 / NUS" if NUS_SERVICE in uuids else "待查询"
+            if name.startswith("Cadence") or uuids & {SMP_SERVICE, NUS_SERVICE, DFU_SERVICE}:
+                mode = "待查询"
+                if SMP_SERVICE in uuids:
+                    mode = "Loader / SMP"
+                elif DFU_SERVICE in uuids:
+                    mode = "业务 / GATT"
+                elif NUS_SERVICE in uuids:
+                    mode = "业务 / NUS"
                 devices.append((name, device.address, adv.rssi, mode))
         return sorted(devices, key=lambda d: ("Loader" not in d[3], -d[2]))
 
@@ -135,6 +141,9 @@ class OtaBackend:
             if client.services.get_characteristic(CSC_FEATURE):
                 self.emit("log", "已连接 CadenceSensor，CSC 踏频服务在线。")
                 return "业务 / CSC"
+            if client.services.get_characteristic(DFU_CONTROL):
+                self.emit("log", "业务固件在线，支持通过 GATT 进入 Loader。")
+                return "业务 / GATT"
             await self.nus(client, "VERSION")
             return "业务 / NUS"
         finally:
@@ -145,7 +154,7 @@ class OtaBackend:
             self.emit("log", "设备已确认 GATT 升级请求，即将重启。")
             return
         if client.services.get_characteristic(NUS_RX) is None:
-            raise RuntimeError("当前固件没有远程升级入口，请按住 SW5 并复位。")
+            raise RuntimeError("当前固件没有 GATT 或 NUS 远程升级入口。")
         await self.nus(client, "OTA ENTER")
 
     async def enter(self, address):
@@ -174,7 +183,7 @@ class OtaBackend:
             if client is not None:
                 await self.disconnect(client)
             await asyncio.sleep(1)
-        raise TimeoutError("45 秒内未找到同一地址的 Loader；请按住 SW5 并复位后重试。")
+        raise TimeoutError("45 秒内未找到同一地址的 Loader；请检查电源与 BLE 连接后重试。")
 
     async def reboot(self, address):
         client = await self.connect(address)
@@ -227,6 +236,8 @@ class OtaBackend:
                 client = await self.connect(address, timeout=3)
                 if client.services.get_characteristic(CSC_FEATURE):
                     return "上传完成，设备已返回业务模式，CSC 踏频服务在线。"
+                if client.services.get_characteristic(DFU_CONTROL):
+                    return "上传完成，设备已返回业务模式，GATT 升级入口在线。"
                 if client.services.get_characteristic(NUS_RX):
                     text = await self.nus(client, "VERSION")
                     if "CadenceSensor firmware " in text:

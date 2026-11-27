@@ -198,6 +198,17 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         backend.nus.assert_not_awaited()
         self.assertFalse(app.is_connected)
 
+    async def test_gatt_application_is_recognized_without_csc_or_nus(self):
+        backend = OtaBackend(lambda *_: None)
+        app = FakeClient(loader=False)
+        app.get_characteristic = lambda uuid: app if uuid == DFU_CONTROL else None
+        backend.connect = AsyncMock(return_value=app)
+        backend.nus = AsyncMock()
+
+        self.assertEqual(await backend.inspect("explicit-target"), "业务 / GATT")
+        backend.nus.assert_not_awaited()
+        self.assertFalse(app.is_connected)
+
 
 if __name__ == "__main__":
     unittest.main()
