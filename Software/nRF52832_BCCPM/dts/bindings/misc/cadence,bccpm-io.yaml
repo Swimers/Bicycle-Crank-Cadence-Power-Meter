@@ -2,9 +2,6 @@ description: BCCPM board control pins and battery ADC input.
 compatible: "cadence,bccpm-io"
 include: base.yaml
 properties:
-  bridge-en-gpios:
-    type: phandle-array
-    required: true
   pwms:
     type: phandle-array
     required: true
@@ -21,7 +18,7 @@ properties:
   power-off-gpios:
     type: phandle-array
     required: true
-    description: Physical POWER_OFF GPIO; ship trigger polarity and timing are not yet verified.
+    description: Active-high nPM1100 Ship Mode request. Hold for at least 200 ms with VBUS disconnected.
   io-channels:
     type: phandle-array
     required: true

@@ -5,3 +5,7 @@ properties:
   drdy-gpios:
     type: phandle-array
     required: true
+  bridge-supply:
+    type: phandle
+    required: true
+    description: Switched bridge excitation and external reference for the ADS1220.

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/regulator.h>
 #include <zephyr/drivers/spi.h>
 #include <zephyr/kernel.h>
 
@@ -15,9 +16,9 @@
 #define CMD_READ_ALL 0x23
 
 static const struct spi_dt_spec adc = SPI_DT_SPEC_GET(ADC_NODE,
-	SPI_WORD_SET(8) | SPI_TRANSFER_MSB | SPI_MODE_CPHA, 0);
+	SPI_WORD_SET(8) | SPI_TRANSFER_MSB, 0);
 static const struct gpio_dt_spec drdy = GPIO_DT_SPEC_GET(ADC_NODE, drdy_gpios);
-static const struct gpio_dt_spec bridge = GPIO_DT_SPEC_GET(DT_NODELABEL(bccpm_io), bridge_en_gpios);
+static const struct device *const bridge = DEVICE_DT_GET(DT_PHANDLE(ADC_NODE, bridge_supply));
 static bool initialized;
 static bool pending;
 static bool bridge_ready;
@@ -25,12 +26,9 @@ static bool bridge_enabled;
 
 int ads1220_bridge_init(void)
 {
-	int ret;
-	if (bridge_ready) { return 0; }
-	if (!gpio_is_ready_dt(&bridge)) { return -ENODEV; }
-	ret = gpio_pin_configure_dt(&bridge, GPIO_OUTPUT_ACTIVE);
-	if (ret == 0) { bridge_ready = true; bridge_enabled = true; }
-	return ret;
+	if (!device_is_ready(bridge)) { return -ENODEV; }
+	bridge_ready = true;
+	return 0;
 }
 
 int ads1220_bridge_set(bool enabled)
@@ -38,7 +36,8 @@ int ads1220_bridge_set(bool enabled)
 	int ret;
 	if (!bridge_ready) { return -EACCES; }
 	if (pending) { return -EBUSY; }
-	ret = gpio_pin_set_dt(&bridge, enabled ? 1 : 0);
+	if (bridge_enabled == enabled) { return 0; }
+	ret = enabled ? regulator_enable(bridge) : regulator_disable(bridge);
 	if (ret == 0) { bridge_enabled = enabled; }
 	return ret;
 }

@@ -8,7 +8,7 @@
  * Calls must be serialized and made from thread context.
  */
 int ads1220_init(void);
-/* Bridge GPIO defaults on. Do not switch during a pending conversion. */
+/* Bridge supply defaults off. Enable it before starting a conversion. */
 int ads1220_bridge_init(void);
 int ads1220_bridge_set(bool enabled);
 int ads1220_start(void);

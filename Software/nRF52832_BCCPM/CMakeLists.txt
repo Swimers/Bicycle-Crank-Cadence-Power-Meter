@@ -21,7 +21,7 @@ if(NOT ncs_version STREQUAL "3.2.4")
   message(FATAL_ERROR "This project requires NCS 3.2.4 with sdk-ant v2.1.1")
 endif()
 
-project(nRF52832_BCCPM_V1.1)
+project(nRF52832_BCCPM_V1.3)
 
 target_include_directories(app PRIVATE src)
 target_sources(app PRIVATE src/main.c src/drivers/lsm6dsr.c src/app/imu.c

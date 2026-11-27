@@ -20,9 +20,21 @@
 		};
 	};
 	bccpm_pwm0_default: bccpm_pwm0_default {
-		group1 { psels = <NRF_PSEL(PWM_OUT0, 0, 23)>; };
+		group1 { psels = <NRF_PSEL(PWM_OUT0, 0, 9)>; };
 	};
 	bccpm_pwm0_sleep: bccpm_pwm0_sleep {
-		group1 { psels = <NRF_PSEL(PWM_OUT0, 0, 23)>; low-power-enable; };
+		group1 { psels = <NRF_PSEL(PWM_OUT0, 0, 9)>; low-power-enable; };
+	};
+	bccpm_pwm1_default: bccpm_pwm1_default {
+		group1 {
+			psels = <NRF_PSEL(PWM_OUT0, 0, 3)>;
+			nordic,invert;
+		};
+	};
+	bccpm_pwm1_sleep: bccpm_pwm1_sleep {
+		group1 {
+			psels = <NRF_PSEL(PWM_OUT0, 0, 3)>;
+			low-power-enable;
+		};
 	};
 };

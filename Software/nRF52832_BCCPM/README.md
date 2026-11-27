@@ -1,16 +1,17 @@
-# BCCPM V1.1 board
+# BCCPM V1.3 board
 
 The board target is `bccpm/nrf52832`, using NCS 3.2.4 and sdk-ant 2.1.1.
-For sysbuild, pass the application directory as `BOARD_ROOT` before board
-discovery (replace the path as needed):
+Run this command from the application directory to build with sysbuild:
 
 ```powershell
-west build -p always -b bccpm/nrf52832 -d build-bccpm . -- -DBOARD_ROOT=D:/Documents/GitHub/CadenceSensor/Software/nRF52832_BCCPM_V1.1
+west build --sysbuild -p always -b bccpm/nrf52832 -d build-bccpm-V1.3 . -- "-DBOARD_ROOT=$($PWD.Path)" "-DDTS_ROOT=$($PWD.Path)"
 ```
 
-IMU interrupt active-high flags are placeholders until the sensor interrupt
-registers and polarity are configured. The power-off GPIO's effect on Ship
-mode and its timing require hardware verification.
+The board uses the external 32.768 kHz crystal and enables the nRF52832 DC/DC.
+The NFC pins are configured as GPIOs for buzzer PWM on P0.09. LED1 uses
+active-low PWM on P0.03 at 1 kHz and starts off. IMU interrupt pins are described
+as active high. The current IMU driver polls and leaves sensor interrupt routing
+disabled.
 The main entry initializes board functions through `board_io_init()`.
 Verify SWD access, reset UICR programming, LF crystal, battery switch, ship
 sequence, bridge settling, ADC reference and sensor communications on hardware.
@@ -64,8 +65,8 @@ application does not automatically call the sampling interface.
 
 Call `power_battery_read()` after `board_io_init()` in serialized thread
 context; see `app/power.h`. The sample contains battery millivolts and an
-approximate percentage. The active-high P0.06 enable is inferred from the Q1
-schematic; measurement turns it on for 20 ms, discards one SAADC reading,
+approximate percentage. Measurement asserts the active-high P0.06 enable for
+20 ms, discards one SAADC reading,
 averages four readings and turns it off. The software reverses the nominal
 1.5 Mohm / 220 kohm divider. GPIO and ADC errors return negative errno without
 changing the output. The application does not call this interface automatically.
@@ -78,21 +79,27 @@ hardware, then calibrate resistor ratio and the curve for the actual cell.
 
 `power_init()` configures MODE, ISET and POWER_OFF low. `power_set_mode()`,
 `power_set_iset()` and `power_set_power_off()` control their physical levels.
-ISET selects a VBUS input limit, not battery charge current. The POWER_OFF
-function is only a GPIO operation: diode drop, SHPACT levels, SHPHLD, VBUS and
-required hold time must be verified before relying on it to enter Ship mode.
+ISET controls the VBUS input limit. Verify the actual limit on the board because
+the nPM1100 D+ and D− pins are unconnected. To request Ship Mode, hold
+POWER_OFF high for at least 200 ms with VBUS disconnected. The GPIO API leaves
+hold timing and VBUS checks to the caller.
 
 ## Board functions
 
-`board_io_init()` initializes power, SW5 and the buzzer and enables the bridge
-by default; call it before starting bridge sampling, not during operation. The main
-entry calls it once. Use `board_io_button_pressed()` to read SW5: it compares
+`board_io_init()` initializes power, SW5 and the buzzer and checks that the
+bridge supply is ready. The bridge starts off and `bridge_adc_init()` enables it.
+The main entry calls `board_io_init()` once. Use `board_io_button_pressed()` to read SW5: it compares
 two samples 20 ms apart and returns `-EAGAIN` if they differ. This is a
 blocking stability check, not an event queue. `board_io_buzzer_set(true)`
 starts 4 kHz PWM at 50% duty, and `false` stops it. To set another frequency
 and duty, call `board_io_buzzer_configure(frequency_hz, duty_percent)`; the
 PWM controller may reject unsupported periods. `board_io_buzzer_set()` always
 uses the default frequency and duty. Serialize these calls in
-thread context. ADC DRDY, sensor interrupts, power control and bridge enable
+thread context. Call `board_io_led_set_brightness(percent)` after board
+initialization to set LED1 brightness from 0 (off) to 100 (fully on).
+Call `board_io_led_set_breath_period(period_ms)` for a full brighten/dim
+cycle of at least 200 ms. A period of 0 stops the cycle and turns LED1 off.
+A steady brightness setting stops the cycle and applies the requested level.
+ADC DRDY, sensor interrupts, power control and bridge enable
 remain assigned to their respective modules; reset remains a hardware reset.
 Validate PWM output, acoustic operation and button behavior on the board.
