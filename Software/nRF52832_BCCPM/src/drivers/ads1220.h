@@ -8,6 +8,10 @@
  * Calls must be serialized and made from thread context.
  */
 int ads1220_init(void);
+#ifdef CONFIG_BCCPM_ADS1220_SCOPE_TEST
+/* Holds CS active and repeats until reset. Returns on setup failure. */
+int ads1220_run_scope_test(void);
+#endif
 /* Bridge supply defaults off. Enable it before starting a conversion. */
 int ads1220_bridge_init(void);
 int ads1220_bridge_set(bool enabled);

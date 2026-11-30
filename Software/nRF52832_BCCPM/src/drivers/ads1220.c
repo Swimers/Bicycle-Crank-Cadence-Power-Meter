@@ -42,14 +42,14 @@ int ads1220_bridge_set(bool enabled)
 	return ret;
 }
 
-static int command(uint8_t cmd)
+static int command(const struct spi_dt_spec *bus, uint8_t cmd)
 {
 	const struct spi_buf buf = { .buf = &cmd, .len = 1 };
 	const struct spi_buf_set tx = { .buffers = &buf, .count = 1 };
-	return spi_write_dt(&adc, &tx);
+	return spi_write_dt(bus, &tx);
 }
 
-int ads1220_init(void)
+static int configure_adc(const struct spi_dt_spec *bus)
 {
 	/* External REFP0, no IDAC or internal low-side switch. */
 	uint8_t write_bytes[] = { CMD_WRITE_ALL, 0x08, 0x00, 0x40, 0x00 };
@@ -60,6 +60,31 @@ int ads1220_init(void)
 	struct spi_buf rx_buf = { .buf = received, .len = sizeof(received) };
 	struct spi_buf_set tx = { .buffers = &write_buf, .count = 1 };
 	struct spi_buf_set rx = { .buffers = &rx_buf, .count = 1 };
+	int ret;
+
+	ret = command(bus, CMD_RESET);
+	if (ret < 0) {
+		return ret;
+	}
+	/* Allow 50 us plus 32 internal clock periods for reset recovery. */
+	k_msleep(1);
+	ret = spi_write_dt(bus, &tx);
+	if (ret < 0) {
+		return ret;
+	}
+	tx.buffers = &read_buf;
+	ret = spi_transceive_dt(bus, &tx, &rx);
+	if (ret < 0) {
+		return ret;
+	}
+	if (memcmp(&received[1], &write_bytes[1], 4) != 0) {
+		return -EIO;
+	}
+	return 0;
+}
+
+int ads1220_init(void)
+{
 	int ret;
 
 	initialized = false;
@@ -73,28 +98,37 @@ int ads1220_init(void)
 	if (ret < 0) {
 		return ret;
 	}
-	/* Power-on/reset recovery, including 50 us + 32 internal clock periods. */
-	k_sleep(K_MSEC(1));
-	ret = command(CMD_RESET);
-	if (ret < 0) {
-		return ret;
-	}
-	k_sleep(K_MSEC(1));
-	ret = spi_write_dt(&adc, &tx);
-	if (ret < 0) {
-		return ret;
-	}
-	tx.buffers = &read_buf;
-	ret = spi_transceive_dt(&adc, &tx, &rx);
-	if (ret < 0) {
-		return ret;
-	}
-	if (memcmp(&received[1], &write_bytes[1], 4) != 0) {
-		return -EIO;
-	}
-	initialized = true;
-	return 0;
+	k_msleep(1);
+	ret = configure_adc(&adc);
+	initialized = ret == 0;
+	return ret;
 }
+
+#ifdef CONFIG_BCCPM_ADS1220_SCOPE_TEST
+int ads1220_run_scope_test(void)
+{
+	struct spi_dt_spec scope_adc = adc;
+	int ret;
+
+	if (!spi_is_ready_dt(&adc)) {
+		return -ENODEV;
+	}
+	ret = gpio_pin_configure_dt(&adc.config.cs.gpio, GPIO_OUTPUT_ACTIVE);
+	if (ret < 0) {
+		return ret;
+	}
+	/* P0.19 stays asserted while SPIM clocks each command without GPIO CS. */
+	scope_adc.config.cs.gpio.port = NULL;
+	scope_adc.config.frequency = 125000U;
+	k_msleep(1);
+
+	for (;;) {
+		/* Repeat even if the ADS1220 register readback fails. */
+		(void)configure_adc(&scope_adc);
+		k_msleep(100);
+	}
+}
+#endif
 
 int ads1220_start(void)
 {
@@ -107,7 +141,7 @@ int ads1220_start(void)
 	if (pending) {
 		return -EBUSY;
 	}
-	ret = command(CMD_START);
+	ret = command(&adc, CMD_START);
 	if (ret == 0) {
 		pending = true;
 	}

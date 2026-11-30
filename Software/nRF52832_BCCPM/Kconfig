@@ -1,0 +1,8 @@
+mainmenu "BCCPM Application"
+
+source "Kconfig.zephyr"
+
+config BCCPM_ADS1220_SCOPE_TEST
+	bool "Run the ADS1220 oscilloscope test at startup"
+	help
+	  Hold ADS1220 CS low and repeat its SPI register configuration.

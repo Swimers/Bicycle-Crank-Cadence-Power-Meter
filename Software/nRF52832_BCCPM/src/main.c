@@ -70,7 +70,14 @@ int main(void)
 	}
 	if (board_err != 0) {
 		LOG_ERR("Board I/O initialization failed (%d)", board_err);
-	} else {
+	}
+#ifdef CONFIG_BCCPM_ADS1220_SCOPE_TEST
+	LOG_INF("ADS1220 scope test: CS held low, SPI at 125 kHz");
+	err = ads1220_run_scope_test();
+	LOG_ERR("ADS1220 scope test setup failed (%d)", err);
+	return err;
+#endif
+	if (board_err == 0) {
 		bool sensors_ok = init_business_sensors();
 
 		err = board_io_led_set_breath_period(STATUS_LED_BREATH_MS);
