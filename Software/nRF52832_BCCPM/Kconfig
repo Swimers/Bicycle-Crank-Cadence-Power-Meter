@@ -2,6 +2,10 @@ mainmenu "BCCPM Application"
 
 source "Kconfig.zephyr"
 
+config BCCPM_BUZZER
+	bool "Enable the board buzzer"
+	default y
+
 config BCCPM_ADS1220_SCOPE_TEST
 	bool "Run the ADS1220 oscilloscope test at startup"
 	help

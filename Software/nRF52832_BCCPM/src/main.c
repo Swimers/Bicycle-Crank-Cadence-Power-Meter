@@ -86,12 +86,15 @@ int main(void)
 		}
 		init_ok = init_ok && sensors_ok && err == 0;
 	}
-	err = play_startup_beeps(init_ok);
-	if (err != 0) {
-		LOG_ERR("Startup buzzer failed (%d)", err);
+	if (IS_ENABLED(CONFIG_BCCPM_BUZZER)) {
+		err = play_startup_beeps(init_ok);
+		if (err != 0) {
+			LOG_ERR("Startup buzzer failed (%d)", err);
+			init_ok = false;
+		}
 	}
 	LOG_INF("BCCPM %s startup: %s", APP_VERSION_STRING,
-		init_ok && err == 0 ? "passed" : "failed");
+		init_ok ? "passed" : "failed");
 	k_sleep(K_FOREVER);
 	return 0;
 }

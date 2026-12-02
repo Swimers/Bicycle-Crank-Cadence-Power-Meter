@@ -111,6 +111,7 @@ int board_io_button_pressed(bool *pressed)
 
 int board_io_buzzer_set(bool on)
 {
+	if (on && !IS_ENABLED(CONFIG_BCCPM_BUZZER)) { return -ENOTSUP; }
 	if (!buzzer_initialized) { return -EACCES; }
 	return pwm_set_dt(&buzzer, buzzer.period, on ? buzzer.period / 2 : 0);
 }
@@ -118,6 +119,7 @@ int board_io_buzzer_set(bool on)
 int board_io_buzzer_configure(uint32_t frequency_hz, uint8_t duty_percent)
 {
 	uint32_t period, pulse;
+	if (!IS_ENABLED(CONFIG_BCCPM_BUZZER)) { return -ENOTSUP; }
 	if (!initialized) { return -EACCES; }
 	if (frequency_hz == 0 || frequency_hz > 1000000000U || duty_percent > 100) {
 		return -EINVAL;
