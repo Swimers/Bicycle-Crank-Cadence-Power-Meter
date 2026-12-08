@@ -7,6 +7,20 @@ Run this command from the application directory to build with sysbuild:
 west build --sysbuild -p always -b bccpm/nrf52832 -d build-bccpm-V1.3 . -- "-DBOARD_ROOT=$($PWD.Path)" "-DDTS_ROOT=$($PWD.Path)"
 ```
 
+## Strain-gauge acquisition & calibration mode (currently default)
+
+When `CONFIG_BCCPM_STRAIN_ONLY_MODE=y` is enabled in `prj.conf`, the application
+bypasses LSM6DSR IMU initialization and buzzer beeps, keeping:
+
+1. **Board power-safe init & status LED (`board_io_init`)**: keeps PMIC pins low, buzzer PWM at 0%, verifies the TPS22917 `bridge_supply` regulator (P0.15), and runs LED1 (P0.03) in a 2-second breathing cycle on normal startup (400 ms fast breathing if BLE init fails).
+2. **BLE DFU entry (`ble_dfu_start`)**: keeps advertising `CadenceBCCPM` with DFU UUID `85b8f1a0-c8ed-4be7-a48f-47d72e308066` so `Tools/BLE_OTA` works unchanged.
+3. **ADS1220 continuous acquisition & BLE Strain GATT service (`src/app/strain_acq.c`, `src/app/ble_strain.c`)**:
+   - Service UUID `85b8f200-c8ed-4be7-a48f-47d72e308066` (Data Notify `...f201`, Control Write `...f202`, Status Read/Notify `...f203`).
+   - Default configuration `0C 44 40 00`: `AIN0-AIN1`, PGA `64x`, Normal `90 SPS` continuous, external ratiometric `REFP0/REFN0`, dedicated `DRDY#` (P0.20) falling-edge IRQ.
+   - Automatically enables TPS22917 (with `100 ms` settling and first-sample discard) on stream start, and puts ADS1220 in `POWERDOWN` with TPS22917 disabled on stop or BLE disconnect.
+
+See [`Tools/Strain_Calibration/README.md`](../../Tools/Strain_Calibration/README.md) for the desktop/CLI calibration tool, GATT protocol, and static torque calibration workflow. Set `CONFIG_BCCPM_STRAIN_ONLY_MODE=n` in `prj.conf` to restore the original startup self-check mode.
+
 Sysbuild links MCUboot at `0x00000`, the application at `0x10000` and
 the resident BLE Loader at `0x4C000`. The application slot holds 240 KiB.
 For first-time SWD programming use `build-bccpm-V1.3/merged.hex`.

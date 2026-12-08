@@ -2,6 +2,41 @@ mainmenu "BCCPM Application"
 
 source "Kconfig.zephyr"
 
+config BCCPM_STRAIN_ONLY_MODE
+	bool "Enable ADS1220 strain-gauge acquisition and GATT streaming only"
+	default y
+	help
+	  Bypass LSM6DSR IMU, LED breathing, and buzzer startup logic. Run only
+	  board power-safe init, BLE DFU entry, TPS22917-switched ADS1220
+	  Wheatstone bridge continuous acquisition, and BLE Strain GATT streaming.
+
+config BCCPM_STRAIN_DEFAULT_GAIN_CODE
+	int "Default ADS1220 PGA gain code (0=1x .. 6=64x, 7=128x)"
+	depends on BCCPM_STRAIN_ONLY_MODE
+	range 0 7
+	default 6
+	help
+	  Initial REG0 GAIN[2:0] code. Default 6 selects 64x PGA gain
+	  (+/- 46.875 mV differential full scale at 3.0 V REFP0/REFN0).
+
+config BCCPM_STRAIN_DEFAULT_DR_CODE
+	int "Default ADS1220 data rate code (0=20, 1=45, 2=90, 3=175, 4=330 SPS)"
+	depends on BCCPM_STRAIN_ONLY_MODE
+	range 0 6
+	default 2
+	help
+	  Initial REG1 DR[2:0] code in normal continuous mode. Default 2
+	  selects 90 SPS.
+
+config BCCPM_BRIDGE_SETTLE_MS
+	int "Bridge excitation settling delay after enabling TPS22917 (ms)"
+	depends on BCCPM_STRAIN_ONLY_MODE
+	range 10 1000
+	default 100
+	help
+	  Wait time after turning on BR_ON (P0.15 / TPS22917) before starting
+	  ADS1220 conversions and discarding the first settling sample.
+
 config BCCPM_BUZZER
 	bool "Enable the board buzzer"
 	default y

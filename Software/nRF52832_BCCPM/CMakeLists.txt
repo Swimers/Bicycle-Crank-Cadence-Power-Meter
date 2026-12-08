@@ -24,7 +24,24 @@ endif()
 project(nRF52832_BCCPM_V1.3)
 
 target_include_directories(app PRIVATE src)
-target_sources(app PRIVATE src/main.c src/drivers/lsm6dsr.c src/app/imu.c
-    src/drivers/ads1220.c src/app/bridge_adc.c
-    src/drivers/battery_adc.c src/app/power.c src/app/board_io.c
-    src/app/ble_dfu.c)
+target_sources(app PRIVATE
+    src/main.c
+    src/drivers/ads1220.c
+    src/drivers/battery_adc.c
+    src/app/power.c
+    src/app/board_io.c
+    src/app/ble_dfu.c
+)
+
+if(CONFIG_BCCPM_STRAIN_ONLY_MODE)
+    target_sources(app PRIVATE
+        src/app/ble_strain.c
+        src/app/strain_acq.c
+    )
+else()
+    target_sources(app PRIVATE
+        src/drivers/lsm6dsr.c
+        src/app/imu.c
+        src/app/bridge_adc.c
+    )
+endif()

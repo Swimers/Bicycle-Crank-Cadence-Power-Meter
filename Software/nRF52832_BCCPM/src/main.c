@@ -1,7 +1,12 @@
 #include "app/ble_dfu.h"
 #include "app/board_io.h"
-#include "app/imu.h"
 #include "drivers/ads1220.h"
+
+#ifdef CONFIG_BCCPM_STRAIN_ONLY_MODE
+#include "app/strain_acq.h"
+#else
+#include "app/imu.h"
+#endif
 
 #include <zephyr/app_version.h>
 #include <zephyr/kernel.h>
@@ -9,12 +14,57 @@
 
 LOG_MODULE_REGISTER(bccpm_app, LOG_LEVEL_INF);
 
+#define STATUS_LED_BREATH_MS 2000
+#define STATUS_LED_ERR_BREATH_MS 400
+
+#ifdef CONFIG_BCCPM_STRAIN_ONLY_MODE
+
+int main(void)
+{
+	int board_err = board_io_init();
+	/* Keep BLE DFU and Strain GATT available even if board_io_init fails. */
+	int ble_err = ble_dfu_start();
+
+	if (ble_err != 0) {
+		LOG_ERR("BLE initialization failed (%d)", ble_err);
+	}
+	if (board_err != 0) {
+		LOG_ERR("Board I/O initialization failed (%d)", board_err);
+	}
+#ifdef CONFIG_BCCPM_ADS1220_SCOPE_TEST
+	LOG_INF("ADS1220 scope test: CS held low, SPI at 125 kHz");
+	int err = ads1220_run_scope_test();
+
+	LOG_ERR("ADS1220 scope test setup failed (%d)", err);
+	return err;
+#endif
+	if (board_err == 0) {
+		uint32_t breath_ms = (ble_err == 0) ? STATUS_LED_BREATH_MS : STATUS_LED_ERR_BREATH_MS;
+		int led_err = board_io_led_set_breath_period(breath_ms);
+
+		if (led_err != 0) {
+			LOG_ERR("Startup LED failed (%d)", led_err);
+		}
+	}
+	if (board_err == 0 && ble_err == 0) {
+		strain_acq_start();
+		LOG_INF("BCCPM %s strain-only mode ready", APP_VERSION_STRING);
+	} else {
+		LOG_WRN("BCCPM %s started in degraded mode (board=%d ble=%d)",
+			APP_VERSION_STRING, board_err, ble_err);
+	}
+
+	k_sleep(K_FOREVER);
+	return 0;
+}
+
+#else
+
 #define STARTUP_BEEP_GROUP 3
 #define STARTUP_BEEP_SHORT_MS 100
 #define STARTUP_BEEP_LONG_MS 300
 #define STARTUP_BEEP_GAP_MS 100
 #define STARTUP_BEEP_GROUP_GAP_MS 300
-#define STATUS_LED_BREATH_MS 2000
 
 static bool init_business_sensors(void)
 {
@@ -98,3 +148,5 @@ int main(void)
 	k_sleep(K_FOREVER);
 	return 0;
 }
+
+#endif /* CONFIG_BCCPM_STRAIN_ONLY_MODE */
