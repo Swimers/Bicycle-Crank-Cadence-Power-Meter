@@ -1,11 +1,14 @@
-# BCCPM V1.3 board
+# BCCPM V2.0 firmware (BCCPM V1.3 board)
 
+Firmware version 2.0.0 (`VERSION`), project directory `nRF52832_BCCPM_V2.0`.
 The board target is `bccpm/nrf52832`, using NCS 3.2.4 and sdk-ant 2.1.1.
 Run this command from the application directory to build with sysbuild:
 
 ```powershell
-west build --sysbuild -p always -b bccpm/nrf52832 -d build-bccpm-V1.3 . -- "-DBOARD_ROOT=$($PWD.Path)" "-DDTS_ROOT=$($PWD.Path)"
+west build --sysbuild -p always -b bccpm/nrf52832 -d build-bccpm-V2.0 . -- "-DBOARD_ROOT=$($PWD.Path)" "-DDTS_ROOT=$($PWD.Path)"
 ```
+
+The equivalent CMake preset is `build-bccpm-V2.0`.
 
 ## Strain-gauge acquisition & calibration mode (currently default)
 
@@ -23,9 +26,9 @@ See [`Tools/Strain_Calibration/README.md`](../../Tools/Strain_Calibration/README
 
 Sysbuild links MCUboot at `0x00000`, the application at `0x10000` and
 the resident BLE Loader at `0x4C000`. The application slot holds 240 KiB.
-For first-time SWD programming use `build-bccpm-V1.3/merged.hex`.
+For first-time SWD programming use `build-bccpm-V2.0/merged.hex`.
 For BLE OTA use
-`build-bccpm-V1.3/nRF52832_BCCPM/zephyr/zephyr.signed.bin`.
+`build-bccpm-V2.0/nRF52832_BCCPM_V2.0/zephyr/zephyr.signed.bin`.
 The default ECDSA key is the SDK development key.
 
 The application advertises as `CadenceBCCPM`. In `Tools/BLE_OTA`, select its

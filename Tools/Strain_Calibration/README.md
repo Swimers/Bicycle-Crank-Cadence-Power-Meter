@@ -1,6 +1,6 @@
-# BCCPM 应变片采集与静态扭矩标定工具
+﻿# BCCPM 应变片采集与静态扭矩标定工具
 
-本工具配套 `Software/nRF52832_BCCPM`（BCCPM V1.3.2，开启 `CONFIG_BCCPM_STRAIN_ONLY_MODE=y`），通过 BLE GATT 接收 **TPS22917 开关激励 + ADS1220 24 位比例式采样** 数据，完成实时波形观测、底噪体检、多点静态砝码标定、温漂拟合以及带 CRC32 的固件参数导出。
+本工具配套 `Software/nRF52832_BCCPM_V1.3.5`（BCCPM V1.3.2，开启 `CONFIG_BCCPM_STRAIN_ONLY_MODE=y`），通过 BLE GATT 接收 **TPS22917 开关激励 + ADS1220 24 位比例式采样** 数据，完成实时波形观测、底噪体检、多点静态砝码标定、温漂拟合以及带 CRC32 的固件参数导出。
 
 ---
 

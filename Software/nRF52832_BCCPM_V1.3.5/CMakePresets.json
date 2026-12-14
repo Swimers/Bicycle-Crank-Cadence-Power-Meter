@@ -7,11 +7,11 @@
   },
   "configurePresets": [
     {
-      "name": "build-bccpm-V1.3",
-      "displayName": "BCCPM V1.3 (nRF52832 Sysbuild + BLE OTA)",
+      "name": "build-bccpm",
+      "displayName": "BCCPM V1.3.5 (nRF52832 Sysbuild + BLE OTA)",
       "description": "Default sysbuild configuration for bccpm/nrf52832 (MCUboot + ble_loader + app)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build-bccpm-V1.3",
+      "binaryDir": "${sourceDir}/build-bccpm",
       "cacheVariables": {
         "NCS_TOOLCHAIN_VERSION": "NONE",
         "BOARD": "bccpm/nrf52832",
